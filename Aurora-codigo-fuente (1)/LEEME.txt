@@ -1,0 +1,5 @@
+AURORA - navegador basado en Chromium (Electron)
+Ejecutar desde el código:  npm install  y luego  npm start
+Crear .exe portable:       npm run build      (Windows/Linux/Mac)
+Crear AppImage Linux:      npm run build:linux
+Crear app de macOS:        npm run build:mac  (solo desde un Mac)

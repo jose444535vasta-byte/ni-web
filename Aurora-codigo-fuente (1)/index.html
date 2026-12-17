@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; img-src * data:; style-src 'self' 'unsafe-inline'">
+<style>
+:root{--bg:#1b1c20;--bar:#26272d;--tab:#303239;--fg:#e8e8ec;--mut:#9a9ca6;--acc:#6ea8ff}
+body.inc{--bg:#14101c;--bar:#201a2e;--tab:#2a2240;--acc:#b58cff}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bar);color:var(--fg);font:13px system-ui,"Segoe UI",sans-serif;height:100vh;overflow:hidden;user-select:none}
+#tabs{display:flex;align-items:flex-end;gap:2px;height:40px;padding:6px 8px 0;background:var(--bg);overflow:hidden}
+.tab{flex:0 1 220px;min-width:46px;height:34px;display:flex;align-items:center;gap:8px;padding:0 6px 0 10px;background:var(--tab);border-radius:9px 9px 0 0;opacity:.7}
+.tab:hover{opacity:1}.tab.on{background:var(--bar);opacity:1}.tab.drag{opacity:.3}
+.tab img,.tab .ph{width:16px;height:16px;border-radius:3px;flex:none;pointer-events:none}
+.tab .ph{background:#ffffff22;border-radius:50%}
+.tab .sp{width:16px;height:16px;flex:none;border-radius:50%;border:2px solid var(--acc);border-top-color:transparent;animation:s .8s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+.tab span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
+.tab b{width:20px;height:20px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:400;color:var(--mut)}
+.tab b:hover{background:#ffffff26;color:#fff}
+#plus{width:30px;height:30px;margin:0 0 2px 4px;border:0;border-radius:50%;background:none;color:var(--mut);font-size:19px;cursor:pointer;flex:none}
+#plus:hover{background:#ffffff1a;color:#fff}
+#bar{display:flex;align-items:center;gap:3px;height:48px;padding:0 10px}
+.btn{width:32px;height:32px;flex:none;border:0;border-radius:50%;background:none;color:var(--fg);font-size:16px;cursor:pointer}
+.btn:hover:not(:disabled){background:#ffffff1a}.btn:disabled{opacity:.3;cursor:default}
+#omni{flex:1;position:relative;display:flex;align-items:center}
+#url{width:100%;height:34px;border:2px solid transparent;border-radius:17px;background:var(--bg);color:var(--fg);padding:0 44px 0 16px;font-size:14px;outline:0}
+#url:focus{border-color:var(--acc)}
+#star{position:absolute;right:6px;width:28px;height:28px;font-size:17px;color:var(--mut)}
+#star.on{color:#ffc83d}
+#bm{display:flex;align-items:center;gap:2px;height:32px;padding:0 10px;border-top:1px solid #ffffff10;overflow:hidden}
+.b{max-width:170px;height:26px;display:flex;align-items:center;gap:6px;padding:0 10px;border:0;border-radius:13px;background:none;color:var(--fg);font-size:12.5px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b:hover{background:#ffffff1a}
+#find{display:none;align-items:center;gap:6px;height:40px;padding:0 14px;border-top:1px solid #ffffff10}
+#find input{width:260px;height:28px;border:2px solid transparent;border-radius:14px;background:var(--bg);color:var(--fg);padding:0 12px;outline:0}
+#find input:focus{border-color:var(--acc)}#fc{color:var(--mut);min-width:60px}
+.hide{display:none!important}
+</style></head><body>
+<div id="tabs"></div>
+<div id="bar">
+  <button class="btn" id="back" title="Atrás (Alt+←)">←</button>
+  <button class="btn" id="fwd" title="Adelante (Alt+→)">→</button>
+  <button class="btn" id="rel" title="Recargar (F5)">⟳</button>
+  <button class="btn" id="home" title="Inicio">⌂</button>
+  <div id="omni"><input id="url" list="sug" placeholder="Busca o escribe una dirección" spellcheck="false" autocomplete="off"><button class="btn" id="star" title="Favorito (Ctrl+D)">☆</button></div>
+  <button class="btn" id="menu" title="Menú">⋮</button>
+</div>
+<div id="bm"></div>
+<div id="find"><input id="fq" placeholder="Buscar en la página"><span id="fc"></span>
+  <button class="btn" id="fp">↑</button><button class="btn" id="fn">↓</button><button class="btn" id="fx">✕</button></div>
+<datalist id="sug"></datalist>
+<script>
+const $=id=>document.getElementById(id), url=$('url'), send=(...a)=>api.send(...a);
+if(new URLSearchParams(location.search).get('incognito')==='1')document.body.classList.add('inc');
+let S={tabs:[],activeId:null,bookmarks:[],settings:{},suggest:[]}, dragId=null, sugKey='';
+function render(){
+  const tabsEl=$('tabs'); tabsEl.innerHTML='';
+  S.tabs.forEach((t,idx)=>{
+    const d=document.createElement('div'); d.className='tab'+(t.id===S.activeId?' on':''); d.draggable=true;
+    let ic; if(t.loading){ic=document.createElement('div');ic.className='sp'}
+    else if(t.favicon){ic=document.createElement('img');ic.src=t.favicon}
+    else{ic=document.createElement('div');ic.className='ph'}
+    const sp=document.createElement('span'); sp.textContent=t.title||'Nueva pestaña';
+    const x=document.createElement('b'); x.textContent='✕'; x.onclick=e=>{e.stopPropagation();send('close-tab',t.id)};
+    d.onclick=()=>send('switch-tab',t.id);
+    d.onauxclick=e=>{if(e.button===1)send('close-tab',t.id)};
+    d.ondragstart=e=>{dragId=t.id;d.classList.add('drag');e.dataTransfer.effectAllowed='move'};
+    d.ondragend=()=>d.classList.remove('drag');
+    d.ondragover=e=>e.preventDefault();
+    d.ondrop=e=>{e.preventDefault();if(dragId!==null&&dragId!==t.id)send('move-tab',dragId,idx);dragId=null};
+    d.append(ic,sp,x); tabsEl.append(d);
+  });
+  const p=document.createElement('button'); p.id='plus'; p.textContent='+'; p.title='Nueva pestaña (Ctrl+T)'; p.onclick=()=>send('new-tab'); tabsEl.append(p);
+
+  const a=S.tabs.find(t=>t.id===S.activeId);
+  if(a){ $('back').disabled=!a.canBack; $('fwd').disabled=!a.canForward; $('rel').textContent=a.loading?'✕':'⟳';
+    if(document.activeElement!==url) url.value=a.url; }
+  $('star').textContent=S.starred?'★':'☆'; $('star').className='btn'+(S.starred?' on':''); $('star').id='star';
+
+  const bm=$('bm'); bm.classList.toggle('hide',!S.settings.showBookmarks); bm.innerHTML='';
+  if(!S.bookmarks.length){bm.innerHTML='<span style="color:var(--mut);padding:0 8px">Pulsa ☆ para guardar tus páginas favoritas aquí</span>'}
+  S.bookmarks.forEach(b=>{const e=document.createElement('button');e.className='b';e.textContent='★ '+(b.title||b.url);e.title=b.url;
+    e.onclick=()=>send('navigate',b.url); e.oncontextmenu=ev=>{ev.preventDefault();send('bm-menu',b.url)}; bm.append(e)});
+  $('find').style.display=S.findOpen?'flex':'none';
+
+  const key=S.suggest.length+'|'+(S.suggest[0]&&S.suggest[0].url);
+  if(key!==sugKey){sugKey=key;const dl=$('sug');dl.innerHTML='';const seen=new Set();
+    S.suggest.forEach(s=>{if(seen.has(s.url)||seen.size>120)return;seen.add(s.url);const o=document.createElement('option');o.value=s.url;o.label=s.title;dl.append(o)})}
+}
+api.onState(s=>{S=s;render()});
+api.on('focus-url',()=>{url.focus();url.select()});
+api.on('focus-find',()=>{$('fq').focus();$('fq').select()});
+api.on('found',r=>{$('fc').textContent=r.total?`${r.active}/${r.total}`:($('fq').value?'0/0':'')});
+url.addEventListener('keydown',e=>{if(e.key==='Enter'){send('navigate',url.value);url.blur()}else if(e.key==='Escape'){url.blur();render()}});
+url.addEventListener('focus',()=>url.select());
+$('back').onclick=()=>send('back'); $('fwd').onclick=()=>send('forward'); $('rel').onclick=()=>send('reload');
+$('home').onclick=()=>send('home'); $('menu').onclick=()=>send('menu');
+document.addEventListener('click',e=>{if(e.target.id==='star')send('star')});
+$('fq').addEventListener('input',()=>send('find',$('fq').value,true,false));
+$('fq').addEventListener('keydown',e=>{if(e.key==='Enter')send('find',$('fq').value,!e.shiftKey,true);if(e.key==='Escape')send('find-close')});
+$('fn').onclick=()=>send('find',$('fq').value,true,true); $('fp').onclick=()=>send('find',$('fq').value,false,true);
+$('fx').onclick=()=>send('find-close');
+send('ready');
+</script></body></html>

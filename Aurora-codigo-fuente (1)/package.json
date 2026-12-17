@@ -1,0 +1,26 @@
+{
+  "name": "aurora-navegador",
+  "version": "1.0.0",
+  "description": "Aurora - navegador web basado en Chromium",
+  "author": "Aurora",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win portable",
+    "build:linux": "electron-builder --linux AppImage",
+    "build:mac": "electron-builder --mac"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.aurora.navegador",
+    "productName": "Aurora",
+    "files": ["*.js", "*.html", "build/icon.png"],
+    "directories": { "output": "dist" },
+    "win": { "target": "portable", "icon": "build/icon.png", "signAndEditExecutable": false },
+    "portable": { "artifactName": "Aurora-Navegador.exe" },
+    "linux": { "target": "AppImage", "category": "Network", "icon": "build/icon.png" }
+  }
+}
